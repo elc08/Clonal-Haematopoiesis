@@ -306,11 +306,11 @@ f, (ax1, ax2) = plt.subplots(2, 1, sharex=True, figsize=(14, 6),
 
 # Plot the same data on both axes
 sns.boxplot(data=summary_filtered, x='PreferredSymbol', y='fitness',
-            showfliers=False, palette=sns.color_palette(), legend=False,
+            showfliers=False, showmeans=True, palette=sns.color_palette(), legend=False,
             ax=ax1)
 
 sns.boxplot(data=summary_filtered, x='PreferredSymbol', y='fitness',
-            showfliers=False, palette=sns.color_palette(), ax=ax2)
+            showfliers=False, showmeans=True, palette=sns.color_palette(), ax=ax2)
 
 # Plot stripplot for outliers on both axes
 sns.stripplot(data=outliers, x='PreferredSymbol', y='fitness',
@@ -436,7 +436,6 @@ x_ticks = log_p_values_clipped.index
 # ax.tick_params(axis='y', labelsize=12)
 ax.set_xticklabels(x_ticks, rotation=60, fontsize=12, ha='right') # rotate the labels with proper anchoring.
 ax.set_yticklabels(x_ticks, fontsize=12, ha='right') # rotate the labels with proper anchoring.
-
 
 # Add significance level line to colorbar
 colorbar = ax.collections[0].colorbar
@@ -632,7 +631,7 @@ plt.savefig('../plots/Figure 1/cosmic_combined_fitness_box_broken_gene_category.
 plt.savefig('../plots/Figure 1/cosmic_combined_fitness_box_broken_gene_category.svg', 
             bbox_inches='tight')
 plt.show()
-
+Counter(summary_filtered.gene_category)
 summary_filtered.groupby(by='gene_category').mean(numeric_only=True).fitness
 # %%
 from matplotlib.colors import TwoSlopeNorm
@@ -930,7 +929,7 @@ outliers = summary[
                 #    & (summary.mut_max_VAF>0.02)
                    ]
 
-outliers[['Unnamed: 0', 'p_key']]
+outliers[['index', 'p_key']]
 outliers_dict = {'DNMT3A c.1122+1G>A': 'Tatton-Brown',
                 'U2AF2 c.56173940T>G': 'AML',
                 'U2AF1 c.44514777T>C':'AML',
@@ -945,14 +944,13 @@ outliers_dict = {'DNMT3A c.1122+1G>A': 'Tatton-Brown',
                 'SF3B1 c.198266834T>C':'CLL',
                 'SRSF2 c.74732959G>T': 'CML',
                 'TET2 c.106180841C>T': 'TL',
-
-
                     	}
-outliers['Reports'] = outliers['Unnamed: 0'].map(outliers_dict)
+outliers['Reports'] = outliers['index'].map(outliers_dict)
 
 fig, ax = plt.subplots()
 sns.regplot(summary, x='fitness', y='mut_max_VAF',
             color='grey',ax=ax)
+
 plt.hlines(0.05, 0.3, 1, linestyle='--', color='red')
 plt.vlines(0.3, 0, 0.05, linestyle='--', color='red')
 
@@ -960,6 +958,7 @@ plt.vlines(0.3, 0, 0.05, linestyle='--', color='red')
 rect = plt.Rectangle((0.3, 0), 0.7, 0.05, 
                     facecolor='red', 
                     alpha=0.1)  # alpha controls transparency
+
 ax.add_patch(rect)
 sns.scatterplot(outliers, x='fitness', y='mut_max_VAF', hue='Reports')
 sns.despine()
@@ -978,24 +977,9 @@ plt.legend(loc='upper right')
 
 plt.savefig('../plots/Supp Figure 1/low_vaf_high_fitness.png', transparent=True, dpi=200)
 plt.savefig('../plots/Supp Figure 1/low_vaf_high_fitness.svg', transparent=True)
-# %%
 
-
-
-tet2 = summary[summary.PreferredSymbol=='TET2'].copy()
-
-tet2.groupby('overall_order').mean(numeric_only=True).fitness
-tet2.fitness.max()
-0.271112/0.067292
-data = [tet2[tet2.overall_order == 4].fitness,
-        tet2[tet2.overall_order == 1].fitness]
-
-stats.ttest_ind(*data)
-
-# %%
-
-
-
+from scipy.stats import linregress
+linregress(summary.mut_max_VAF, summary.fitness)
 # %%
 
 # export participant_data
@@ -1037,3 +1021,37 @@ res = mod.fit()
 print(res.summary())
 
 # %%
+
+gene_counter = Counter(summary.PreferredSymbol)
+keep_genes = [k for k, v in gene_counter.items() if v>2]
+
+grouped_summary = summary[summary.PreferredSymbol.isin(keep_genes)
+                        ].groupby('PreferredSymbol'
+                            ).mean(numeric_only=True
+                                ).sort_values('init_age', ascending=False
+                                              )
+
+gene_order = grouped_summary.index
+# Create figure with broken axis
+f, ax = plt.subplots(figsize=(14, 6))
+
+# Plot the same data on both axes
+sns.boxplot(data=summary[summary.PreferredSymbol.isin(keep_genes)],
+            x='PreferredSymbol', y='clipped_init_age',
+            order=gene_order,
+            showfliers=True, palette=sns.color_palette(), legend=False,
+            ax=ax)
+
+
+plt.xticks(rotation=55)
+plt.xlabel('Gene')
+change_boxplot_opacity(ax, 0.7)
+sns.despine()
+
+
+# %%
+summary_filtered.groupby('PreferredSymbol').mean(numeric_only=True).fitness['TET2']
+sns.boxplot(summary_filtered, x='PreferredSymbol', y='fitness')
+
+# %%
+summary.groupby('PreferredSymbol').mean(numeric_only=True)

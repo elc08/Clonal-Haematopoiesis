@@ -4,7 +4,7 @@ sys.path.append("..")   # fix to import modules from root
 from src.general_imports import *
 from src.clonal_inference import *
 from src.deterministic_aux import *
-from statannotations.Annotator import Annotator
+# from statannotations.Annotator import Annotator
 
 import matplotlib.gridspec as gridspec
 import pickle as pk
@@ -20,6 +20,7 @@ summary['clipped_init_age'] = np.where(summary.init_age<0, 0, summary.init_age)
 
 part_summary = pd.read_csv('../results/participant_df.csv')
 part_summary = part_summary.sort_values(by='cohort')
+
 
 # %%
 
@@ -247,7 +248,6 @@ sns.lineplot(x=ATMA, y=y, color='grey', linestyle='--', label='Minimum\ndetectab
 # Add the filled area under the curve
 plt.fill_between(ATMA, y, 0, color='grey', alpha=0.1)  # alpha controls transparency
 
-
 # Show the plot
 plt.tight_layout()
 plt.savefig('../plots/Supp Figure 1/fitness_vs_ATMA_by age.png', transparent= True, dpi=200)
@@ -255,5 +255,42 @@ plt.savefig('../plots/Supp Figure 1/fitness_vs_ATMA_by_age.svg')
 
 plt.show()
 plt.clf()
+
+# %%
+
+low_vaf = pd.read_excel('../results/low_vaf_variants.xlsx')
+low_vaf['clonal_structure'] = low_vaf['clonal_structure'].apply(eval)
+
+low_vaf['pathogenic/benign'] = low_vaf['pathogenic/benign'].astype(str)
+
+low_vaf['reported'] = 0
+for j, row in low_vaf.iterrows():
+    if row['pathogenic/benign'] == 'nan':
+        continue
+    elif row['pathogenic/benign'] == 'pathogenic':
+        low_vaf.loc[j, 'reported'] = 1
+    else:
+        # find position of index in clonal structure
+        for i, mut in enumerate(row.clonal_structure):
+            if mut == row['index']:
+                break
+
+        # find path status of mutation 
+        if row['pathogenic/benign'].split(', ')[i] not in ['N/A']:
+            low_vaf.loc[j, 'reported'] = 1
+
+low_vaf.reported.sum()/len(low_vaf)
+# %%
+low_vaf.mut_max_VAF
+
+sns.scatterplot(low_vaf, x='fitness', y='mut_max_VAF', hue='reported')
+# %%
+
+px.scatter(low_vaf, x='fitness', y='mut_max_VAF', color='reported', hover_data=['index'])
+low_vaf[low_vaf.fitness>0.3].reported.describe()
+
+# %%
+
+summary['clipped_init_age'] = np.where(summary.init_age<0, 0, summary.init_age)
 
 # %%

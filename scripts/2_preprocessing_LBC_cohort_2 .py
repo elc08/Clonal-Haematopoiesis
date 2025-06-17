@@ -40,8 +40,7 @@ def get_age(row):
 
     return age_mapping.get((row['participant_id'], row['wave']), None)
 
-i = 0
-data= data_ns
+
 # Process both non-synonymous and synonymous data
 for i, data in enumerate([data_ns, data_s]):
 
@@ -90,7 +89,6 @@ for i, data in enumerate([data_ns, data_s]):
 
         # append new participant
         participant_list.append(new_ad)
-
 
     # Filter cohort based on qc
     if i == 0:

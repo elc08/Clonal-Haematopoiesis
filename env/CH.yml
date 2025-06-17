@@ -30,3 +30,4 @@ dependencies:
   - scikit-survival
   - aesara
   - adjusttext
+  - biopython 

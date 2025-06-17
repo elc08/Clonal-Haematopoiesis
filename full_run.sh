@@ -78,6 +78,8 @@ run_preprocessing_script "4_preprocessing_WHI.py"
 run_preprocessing_script "5_LIFT_LBC_cohort_1.py"
 run_preprocessing_script "6_LIFT_LBC_cohort_2.py"
 run_preprocessing_script "7_clonal_fit.py"
+run_preprocessing_script "8_deterministic.py"
+run_preprocessing_script "9_post_processing.py"
 
 echo "All preprocessing scripts completed successfully."
 

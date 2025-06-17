@@ -35,7 +35,6 @@ data = data.rename(columns={
                         'vaf': 'AF',
                         'count_alt': 'AO',
                         'depth': 'DP'})
-
 # Create unique keys for each mutation
 key_list = []
 for i, row in data.iterrows():
@@ -73,7 +72,6 @@ for part_id in unique_part_ids:
 
     # append new participant
     participant_list.append(new_ad)
-
 
 # Filter cohort based on qc 
 filtered_participant_list = cohort_qc(participant_list, output_file='WHI_qc.txt')

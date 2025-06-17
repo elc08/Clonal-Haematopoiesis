@@ -22,6 +22,7 @@ LBC_cohort = [part for part in LBC_cohort if part.shape[0]>0]
 
 # merge cohorts
 cohort = WHI_cohort + sardinia_cohort + LBC_cohort
+cohort = [part for part in cohort if part.shape[0]>0]
 
 processed_part_list = []
 for i, part in enumerate(cohort):
