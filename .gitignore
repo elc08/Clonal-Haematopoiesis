@@ -7,7 +7,7 @@
 /exports/synthetic/*
 /exports/*
 /results/*
-/resources/*
+/resources
 /old_code
 /legacy_scripts
 /synthetic/0_synthetic_create.py
