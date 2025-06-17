@@ -7,8 +7,7 @@
 /exports/synthetic/*
 /exports/*
 /results/*
-/resources/LBC_cohort_1_id_map.pkl
-/resources/WHI_death_cause.json
+/resources/*
 /old_code
 /legacy_scripts
 /synthetic/0_synthetic_create.py
