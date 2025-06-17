@@ -13,3 +13,5 @@
 /legacy_scripts
 /synthetic/0_synthetic_create.py
 /experimental
+
+!/resources/blood_markers_keep.json

@@ -30,6 +30,8 @@ Clonal hematopoiesis (CH) affects 10-18% of healthy aged individuals and is asso
 
 ## Installation
 
+To install the package, clone the repository and install the provided conda environment available in **env/CH.yml**. A full list of each package version using for testing is available in the env folder.
+
 ### Setup
 
 ```bash
