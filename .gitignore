@@ -1,6 +1,12 @@
-/data
-/exports
-/results
+/data/*
+/exports/LBC/cohort1/*
+/exports/LBC/cohort2/*
+/exports/sardiNIA/*
+/exports/Uddin/*
+/exports/WHI/*
+/exports/synthetic/*
+/exports/*
+/results/*
 /resources/LBC_cohort_1_id_map.pkl
 /resources/WHI_death_cause.json
 /old_code
