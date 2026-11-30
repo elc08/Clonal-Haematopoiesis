@@ -150,7 +150,7 @@ def cohort_qc(participant_list, output_file, LOH=False):
             # Determine LOH events
             for part in participant_list:
                 part.uns['LOH_event'] = part.layers['VAF_diff'].min() < max_VAF_2std
-
+            
         # Filter only mutations and time_points passing above qcs
         filtered_participant_list = []
         LOH_events = 0

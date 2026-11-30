@@ -8,7 +8,7 @@ dependencies:
   - pandas
   - anndata == 0.10.8
   - plotly
-  - matplotlib == 3.5.2
+  - matplotlib
   - python-kaleido
   - scikit-learn
   - statsmodels
@@ -19,7 +19,7 @@ dependencies:
   - openpyxl
   - lifelines
   - ipywidgets
-  - scipy<1.13
+  - scipy
   - seaborn
   - pymc
   - jax
@@ -30,4 +30,4 @@ dependencies:
   - scikit-survival
   - aesara
   - adjusttext
-  - statannotations
+  - statannotations == 0.7.2

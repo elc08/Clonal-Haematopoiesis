@@ -31,3 +31,4 @@ dependencies:
   - aesara
   - adjusttext
   - biopython 
+  - mygene

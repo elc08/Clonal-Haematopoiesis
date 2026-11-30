@@ -560,3 +560,99 @@ def find_valid_clonal_structures(part, p_distance_threshold=1, filter_invalid=Tr
                     valid_cs.append(cs)
                     
             return valid_cs
+
+def penalize_clonal_models(part, lam=1.0):
+    """
+    Rank clonal structures using maximum simultaneous
+    mutant-cell burden.
+
+    Preserve original model likelihoods in model_dict_raw.
+    Store penalized model evidence separately.
+    """
+
+    # Original model likelihoods
+    models = part.uns["model_dict"].copy()
+    part.uns["model_dict_raw"] = models.copy()
+
+    # Observed VAFs: mutations x timepoints
+    AO = np.asarray(part.layers["AO"], dtype=float)
+    DP = np.asarray(part.layers["DP"], dtype=float)
+
+    vaf = np.divide(
+        AO, DP,
+        out=np.zeros_like(AO),
+        where=DP > 0
+    )
+
+    results = []
+
+    for key, (cs, evidence) in models.items():
+
+        # Leading mutation VAF at each timepoint
+        clone_vafs = np.array([
+            np.max(vaf[clone, :], axis=0)
+            for clone in cs
+        ])
+
+        # Maximum simultaneous total mutant-cell fraction
+        burden = np.max(
+            2 * np.sum(clone_vafs, axis=0)
+        )
+
+        # Original log evidence
+        log_evidence = (
+            np.log(evidence)
+            if np.isfinite(evidence) and evidence > 0
+            else -np.inf
+        )
+
+        # Penalization with lambda = 1
+        log_penalty = lam * np.log(
+            np.clip(1 - burden, 1e-12, 1.0)
+        )
+
+        # Penalized log evidence
+        penalized_log_evidence = (
+            log_evidence + log_penalty
+        )
+
+        penalized_evidence = np.exp(
+            penalized_log_evidence
+        )
+
+        results.append({
+            "model": key,
+            "clonal_structure": cs,
+            "n_clones": len(cs),
+            "likelihood": evidence,
+            "log_likelihood": log_evidence,
+            "max_burden": burden,
+            "log_penalty": log_penalty,
+            "penalized_log_evidence": penalized_log_evidence,
+            "penalized_evidence": penalized_evidence
+        })
+
+    # Sort models by penalized evidence
+    results.sort(
+        key=lambda x: x["penalized_log_evidence"],
+        reverse=True
+    )
+
+    # Preserve complete comparison information
+    part.uns["penalized_models"] = results
+    part.uns["penalty_lambda"] = lam
+
+    # Reorder model_dict so existing refinement
+    # automatically selects the penalized winner.
+    # Keep original UNPENALIZED evidence values.
+    part.uns["model_dict"] = {
+        r["model"]: (
+            r["clonal_structure"],
+            r["likelihood"]
+        )
+        for r in results
+    }
+
+    part.uns["selected_penalized_model"] = results[0]["model"]
+
+    return part

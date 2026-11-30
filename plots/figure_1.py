@@ -22,7 +22,6 @@ part_summary = pd.read_csv('../results/participant_df.csv')
 part_summary = part_summary.sort_values(by='cohort')
 
 summary.groupby('PreferredSymbol').mean(numeric_only=True).sort_values(by='fitness').fitness
-
 # %%
 # Figure 1A
 # Plot one participant from each cohort
@@ -48,6 +47,17 @@ plt.savefig('../plots/Figure 1/example_LBC.svg')
 plt.show()
 plt.clf()
 
+
+# %%
+# Single cell evidence
+for part in cohort:
+    if part.uns['participant_id'] in ['LBC360002', 'LBC360914', 'LBC360030'] :
+        part = refine_optimal_model_posterior_vec(part, 201)
+        deterministic_fit(part  )
+
+        combined_posterior_plot(part)
+        plt.savefig(f'../plots/Figure 1/{part.uns["participant_id"]}.png', transparent=True)
+        plt.clf()
 # %%
 # Figure 1B
 def plot_normalized_kde(data, x=None, y=None, hue=None, ax=None, palette=None, **kwargs):
@@ -227,8 +237,8 @@ ax_main_bottom.text(x=60, y=0.57,
                     color='tab:grey'
                     )
 
-plt.savefig('../plots/Figure 1/age_vs_fitness_scatter.png', transparent=True, dpi=1000)
-plt.savefig('../plots/Figure 1/age_vs_fitness_scatter.svg')
+# plt.savefig('../plots/Figure 1/age_vs_fitness_scatter.png', transparent=True, dpi=1000)
+# plt.savefig('../plots/Figure 1/age_vs_fitness_scatter.svg')
 
 # %%
 
@@ -461,22 +471,22 @@ inverse_gene_categories = {
     'DNMT3A': 'Epigenetic_Regulation',
     'TET2': 'Epigenetic_Regulation',
     'ASXL1': 'Epigenetic_Regulation',
-    'SF3B1': 'RNA_Splicing_Processing',
+    'SF3B1': 'RNA_Splicing',
     'PPM1D': 'Signal_Transduction',
     'TP53': 'Transcription_Factors',
     'CBL': 'Signal_Transduction',
-    'SRSF2': 'RNA_Splicing_Processing',
+    'SRSF2': 'RNA_Splicing',
     'NOTCH1': 'Signal_Transduction',
     'JAK2': 'Signal_Transduction',
     'CREBBP': 'Epigenetic_Regulation',
     'BCORL1': 'Transcription_Factors',
     'KRAS': 'Signal_Transduction',
-    'U2AF1': 'RNA_Splicing_Processing',
+    'U2AF1': 'RNA_Splicing',
     'BRCC3': 'Chromatin_Structure',
     'STAG2': 'Chromatin_Structure',
     'WT1': 'Transcription_Factors',
     'GNAS': 'Signal_Transduction',
-    'ZRSR2': 'RNA_Splicing_Processing',
+    'ZRSR2': 'U12',
     'EZH2': 'Epigenetic_Regulation',
     'ZNF318': 'Transcription_Factors',
     'RAD21': 'Chromatin_Structure',
@@ -484,16 +494,16 @@ inverse_gene_categories = {
     'CUX1': 'Transcription_Factors',
     'KDM6A': 'Epigenetic_Regulation',
     'GNB1': 'Signal_Transduction',
-    'LUC7L2': 'RNA_Splicing_Processing',
+    'LUC7L2': 'RNA_Splicing',
     'SMC3': 'Chromatin_Structure',
     'NRAS': 'Signal_Transduction',
-    'U2AF2': 'RNA_Splicing_Processing',
+    'U2AF2': 'RNA_Splicing',
     'CEBPA': 'Transcription_Factors',
     'PTPN11': 'Signal_Transduction',
     'SH2B3': 'Signal_Transduction',
     'CTCF': 'Chromatin_Structure',
     'NF1': 'Signal_Transduction',
-    'PRPF40B': 'RNA_Splicing_Processing',
+    'PRPF40B': 'RNA_Splicing',
     'PHF6': 'Epigenetic_Regulation',
     'BRAF': 'Signal_Transduction',
     'MPL': 'Signal_Transduction',
@@ -502,218 +512,407 @@ inverse_gene_categories = {
     'IDH2': 'Epigenetic_Regulation',
     'ZBTB33': 'Transcription_Factors',
     'ETV6': 'Transcription_Factors',
-    'SF3A1': 'RNA_Splicing_Processing',
+    'SF3A1': 'RNA_Splicing',
     'PTEN': 'Signal_Transduction',
     'GATA2': 'Transcription_Factors',
     'CALR': 'Signal_Transduction'
 }
 
+import numpy as np
+import pandas as pd
+import seaborn as sns
+import matplotlib.pyplot as plt
+from matplotlib.colors import TwoSlopeNorm
+from scipy import stats
+
+# --------------------------------------------------
+# 1. Prepare data and enforce SAME category set/order
+# --------------------------------------------------
 summary['gene_category'] = summary.PreferredSymbol.map(inverse_gene_categories)
 summary_filtered = summary[summary.fitness > fitness_threshold].copy()
 
-gene_category_order = summary_filtered.groupby('gene_category').mean(numeric_only=True).sort_values(by='fitness', ascending=False).index
-
-outliers= []
-# Identify outliers
-for category in summary_filtered['gene_category'].unique():
-    subset = summary_filtered[summary_filtered['gene_category'] == category]
-    q1 = subset['fitness'].quantile(0.25)
-    q3 = subset['fitness'].quantile(0.75)
-    iqr = q3 - q1
-    # lower_bound = q1 - 1.5 * iqr
-    upper_bound = q3 + 1.5 * iqr
-    outliers.append(subset[subset['fitness'] > upper_bound])
-
-outliers = pd.concat(outliers)
-
-outliers_dict = {'SF3B1 p.K666M': 'AML/MDS',
-                'TET2 p.I1873T': 'AML/MDS',
-                'TET2 p.Y1245C': 'CML',
-                'TET2 p.L1332P': 'AML',
-                'DNMT3A p.M682Cfs*23': 'AML',
-                'DNMT3A p.S770L': 'AML/MDS',
-                'U2AF1 p.Q84R': 'AML',
-                'BCORL1 p.Leu236Arg': 'Not Reported',
-                'CBL c.2252-2A>G': 'Meningioma',
-                'TET2 p.T1883K': 'AML/CML',
-                'TET2 p.P401fs': 'AML',
-                'TET2 p.I274fs': 'CML',
-                'TET2 p.Gln321Ter': 'AML/MDS',
-                'NOTCH1 p.A1323S': 'Glioma',
-                'NaN': 'AML/Lymph Neoplasm',
-                'DNMT3A c.1429+1G>A':'AML/Lymph Neoplasm',
-                'DNMT3A p.Tyr735Cys': 'AML',
-                'DNMT3A p.R379C': 'Carcinoma',
-                'ZNF318 p.R275Vfs*6': 'Carcinoma',
-                'CUX1 p.V282V': 'Not Reported'}
-
-outliers['reports'] = outliers['p_key'].map(outliers_dict)
-
-# Define the desired order for the hue categories
-hue_order = ['AML', 'CML', 'AML/CML', 'AML/MDS', 'AML/Lymph Neoplasm', 
-             'Meningioma', 'Glioma', 'Carcinoma', 'Not Reported']
-
-
-# Create figure with broken axis
-f, (ax1, ax2) = plt.subplots(2, 1, sharex=True, figsize=(14, 6), 
-                            gridspec_kw={'height_ratios': [1,   6], 'hspace': 0.05})
-
-# Plot the same data on both axes
-sns.boxplot(data=summary_filtered, x='gene_category', y='fitness',
-            order=gene_category_order,
-            showfliers=False, palette=sns.color_palette(), legend=False,
-            ax=ax1)
-
-sns.boxplot(data=summary_filtered, x='gene_category', y='fitness',
-            order=gene_category_order,
-            showfliers=False, palette=sns.color_palette(), ax=ax2)
-
-# Plot stripplot for outliers on both axes
-sns.stripplot(data=outliers, x='gene_category', y='fitness',
-             order=gene_category_order,
-             hue='reports', jitter=0.8, hue_order=hue_order, dodge=True, 
-             marker='o', size=7, edgecolor='none', ax=ax1)
-
-sns.stripplot(data=outliers, x='gene_category', y='fitness',
-             order=gene_category_order,
-             hue='reports', jitter=0.8, hue_order=hue_order, dodge=True, 
-             marker='o', size=7, edgecolor='none', ax=ax2)
-
-# Set different y-axis limits for each subplot
-ax1.set_ylim(0.94, 1.0)  # Upper subplot
-ax2.set_ylim(0, 0.65)     # Lower subplot
-ax1.set_ylim(0.94, 1.0)  # Upper subplot
-ax2.set_ylim(0, 0.65)     # Lower subplot
-
-# hide the spines between ax and ax2
-ax1.spines.bottom.set_visible(False)
-ax1.tick_params(labeltop=False, bottom=False)
-ax1.spines.top.set_visible(False)
-ax1.spines.right.set_visible(False)
-ax1.set_yticks([0.95, 1])
-ax1.set_ylabel("")
-
-ax2.spines.top.set_visible(False)
-ax2.xaxis.tick_bottom()
-ax2.spines.right.set_visible(False)
-ax2.set_ylabel("Fitness", fontsize=15)
-ax2.set_xlabel("")
-ax1.tick_params(axis='both', which='major', labelsize=12)  # Increase top subplot tick size
-ax2.tick_params(axis='both', which='major', labelsize=12)
-ax2.legend(title='Reports', bbox_to_anchor=(1.05, 1), loc='upper left')
-
-# Set x-tick labels with right anchor
-plt.setp(ax2.get_xticklabels(), rotation=55, ha='right', rotation_mode="anchor")
-
-
-d = .5  # proportion of vertical to horizontal extent of the slanted line
-kwargs = dict(marker=[(-1, -d), (1, d)], markersize=12,
-              linestyle="none", color='k', mec='k', mew=1, clip_on=False)
-ax1.plot([0], [0], transform=ax1.transAxes, **kwargs)
-ax2.plot([0], [1], transform=ax2.transAxes, **kwargs)
-
-plt.xticks(rotation=55)
-# Move legend to top right of ax1
-ax1.legend(title='Reports', bbox_to_anchor=(1.02, 1), loc='best')
-ax2.get_legend().remove()  # Remove legend from bottom plot
-
-change_boxplot_opacity(ax2, 0.7)
-
-# Adjust layout to prevent label cutoff
-# plt.tight_layout()
-# plt.xlim(-1)
-
-# Save the figure
-plt.savefig('../plots/Figure 1/cosmic_combined_fitness_box_broken_gene_category.png', 
-            dpi=1000, transparent=True, bbox_inches='tight')
-
-# Save the figure
-plt.savefig('../plots/Figure 1/cosmic_combined_fitness_box_broken_gene_category.svg', 
-            bbox_inches='tight')
-plt.show()
-Counter(summary_filtered.gene_category)
-summary_filtered.groupby(by='gene_category').mean(numeric_only=True).fitness
-# %%
-from matplotlib.colors import TwoSlopeNorm
-
-# Assuming your dataset is called 'df'
-# df = pd.read_csv('your_dataset.csv')
-summary_filtered = summary[summary.fitness>fitness_threshold].copy()
+gene_category_order = (
+    summary_filtered
+    .groupby('gene_category')
+    .mean(numeric_only=True)
+    .sort_values(by='fitness', ascending=False)
+    .index
+    .tolist()
+)
 
 def brunnermunzel_test(group1, group2):
     if len(group1) < 2 or len(group2) < 2:
-        return 0, 1  # Return statistic 0 and p-value 1
-    if group1.equals(group2):  # Skip if the groups are identical
-        return 0, 1  # Return statistic 0 and p-value 1
+        return 0, 1
+    if group1.equals(group2):
+        return 0, 1
     try:
         statistic, p_value = stats.brunnermunzel(group1, group2)
         return statistic, p_value
     except ValueError:
-        return 0, 1  # Return statistic 0 and p-value 1
+        return 0, 1
 
-# Get genes with at least 2 instances
+# categories eligible for heatmap
 gene_counts = summary_filtered['gene_category'].value_counts()
-valid_genes = gene_counts[gene_counts >= 2].index.tolist()
+valid_categories = gene_counts[gene_counts >= 2].index.tolist()
 
-# Calculate median fitness for each gene
-median_fitness = summary_filtered.groupby('gene_category')['fitness'].mean().sort_values(ascending=False)
-ordered_genes = median_fitness.index.intersection(valid_genes).tolist()
+# THIS is the common order used by both panels
+common_order = [g for g in gene_category_order if g in valid_categories]
 
-# Create empty DataFrames to store results
-p_values = pd.DataFrame(1.0, index=ordered_genes, columns=ordered_genes)
+# filter both datasets to common categories only
+summary_plot = summary_filtered[summary_filtered['gene_category'].isin(common_order)].copy()
 
-# Perform Kruskal-Wallis test for each pair of genes
-for i, gene1 in enumerate(ordered_genes):
-    for j, gene2 in enumerate(ordered_genes):
-        if i < j:  # To avoid redundant comparisons
-            group1 = summary_filtered[summary_filtered['gene_category'] == gene1]['fitness']
-            group2 = summary_filtered[summary_filtered['gene_category'] == gene2]['fitness']
+# --------------------------------------------------
+# 2. Outliers for boxplot
+# --------------------------------------------------
+outliers = []
+for category in common_order:
+    subset = summary_plot[summary_plot['gene_category'] == category]
+    q1 = subset['fitness'].quantile(0.25)
+    q3 = subset['fitness'].quantile(0.75)
+    iqr = q3 - q1
+    upper_bound = q3 + 1.5 * iqr
+    outliers.append(subset[subset['fitness'] > upper_bound])
+
+outliers = pd.concat(outliers) if len(outliers) else pd.DataFrame(columns=summary_plot.columns)
+
+outliers_dict = {
+    'SF3B1 p.K666M': 'AML/MDS',
+    'TET2 p.I1873T': 'AML/MDS',
+    'TET2 p.Y1245C': 'CML',
+    'TET2 p.L1332P': 'AML',
+    'DNMT3A p.M682Cfs*23': 'AML',
+    'DNMT3A p.S770L': 'AML/MDS',
+    'U2AF1 p.Q84R': 'AML',
+    'BCORL1 p.Leu236Arg': 'Not Reported',
+    'CBL c.2252-2A>G': 'Meningioma',
+    'TET2 p.T1883K': 'AML/CML',
+    'TET2 p.P401fs': 'AML',
+    'TET2 p.I274fs': 'CML',
+    'TET2 p.Gln321Ter': 'AML/MDS',
+    'NOTCH1 p.A1323S': 'Glioma',
+    'NaN': 'AML/Lymph\nNeoplasm',
+    'DNMT3A c.1429+1G>A': 'AML/Lymph\nNeoplasm',
+    'DNMT3A p.Tyr735Cys': 'AML',
+    'DNMT3A p.R379C': 'Carcinoma',
+    'ZNF318 p.R275Vfs*6': 'Carcinoma',
+    'CUX1 p.V282V': 'Not Reported'
+}
+
+outliers['reports'] = outliers['p_key'].map(outliers_dict)
+
+hue_order = [
+    'AML', 'CML', 'AML/CML', 'AML/MDS', 'AML/Lymph\nNeoplasm',
+    'Meningioma', 'Glioma', 'Carcinoma', 'Not Reported'
+]
+
+# --------------------------------------------------
+# 3. Heatmap matrix in EXACT same order
+# --------------------------------------------------
+p_values = pd.DataFrame(1.0, index=common_order, columns=common_order)
+
+for i, gene1 in enumerate(common_order):
+    for j, gene2 in enumerate(common_order):
+        if i < j:
+            group1 = summary_plot.loc[summary_plot['gene_category'] == gene1, 'fitness']
+            group2 = summary_plot.loc[summary_plot['gene_category'] == gene2, 'fitness']
             _, p_value = brunnermunzel_test(group1, group2)
             p_values.loc[gene1, gene2] = p_value
             p_values.loc[gene2, gene1] = p_value
 
+log_p_values = -np.log10(p_values)
+log_p_values_clipped = log_p_values.clip(upper=3)
 
-# # Filter out genes without any significant interactions
-# significant_genes = p_values.index[
-#     (p_values < 0.05).any(axis=1) | (p_values < 0.05).any(axis=0)
-# ].tolist()
-# p_values_filtered = p_values.loc[significant_genes, significant_genes]
-p_values_filtered = p_values
-log_p_values = -np.log10(p_values_filtered)
-log_p_values_clipped = log_p_values.where(log_p_values<3, 3)
+import numpy as np
+import pandas as pd
+import seaborn as sns
+import matplotlib.pyplot as plt
+from matplotlib.colors import TwoSlopeNorm
+from scipy import stats
 
-fig, ax = plt.subplots(figsize=(12, 10))
+# --------------------------------------------------
+# 1. Prepare data and enforce SAME category set/order
+# --------------------------------------------------
+summary['gene_category'] = summary.PreferredSymbol.map(inverse_gene_categories)
+summary_filtered = summary[summary.fitness > fitness_threshold].copy()
+
+gene_category_order = (
+    summary_filtered
+    .groupby('gene_category')
+    .mean(numeric_only=True)
+    .sort_values(by='fitness', ascending=False)
+    .index
+    .tolist()
+)
+
+def brunnermunzel_test(group1, group2):
+    if len(group1) < 2 or len(group2) < 2:
+        return 0, 1
+    if group1.equals(group2):
+        return 0, 1
+    try:
+        statistic, p_value = stats.brunnermunzel(group1, group2)
+        return statistic, p_value
+    except ValueError:
+        return 0, 1
+
+gene_counts = summary_filtered['gene_category'].value_counts()
+valid_categories = gene_counts[gene_counts >= 2].index.tolist()
+
+common_order = [g for g in gene_category_order if g in valid_categories]
+summary_plot = summary_filtered[summary_filtered['gene_category'].isin(common_order)].copy()
+
+# --------------------------------------------------
+# 2. Outliers
+# --------------------------------------------------
+outliers = []
+for category in common_order:
+    subset = summary_plot[summary_plot['gene_category'] == category]
+    q1 = subset['fitness'].quantile(0.25)
+    q3 = subset['fitness'].quantile(0.75)
+    iqr = q3 - q1
+    upper_bound = q3 + 1.5 * iqr
+    outliers.append(subset[subset['fitness'] > upper_bound])
+
+outliers = pd.concat(outliers) if len(outliers) else pd.DataFrame(columns=summary_plot.columns)
+
+outliers_dict = {
+    'SF3B1 p.K666M': 'AML/MDS',
+    'TET2 p.I1873T': 'AML/MDS',
+    'TET2 p.Y1245C': 'CML',
+    'TET2 p.L1332P': 'AML',
+    'DNMT3A p.M682Cfs*23': 'AML',
+    'DNMT3A p.S770L': 'AML/MDS',
+    'U2AF1 p.Q84R': 'AML',
+    'BCORL1 p.Leu236Arg': 'Not Reported',
+    'CBL c.2252-2A>G': 'Meningioma',
+    'TET2 p.T1883K': 'AML/CML',
+    'TET2 p.P401fs': 'AML',
+    'TET2 p.I274fs': 'CML',
+    'TET2 p.Gln321Ter': 'AML/MDS',
+    'NOTCH1 p.A1323S': 'Glioma',
+    'NaN': 'AML/Lymph\nNeoplasm',
+    'DNMT3A c.1429+1G>A': 'AML/Lymphz\nNeoplasm',
+    'DNMT3A p.Tyr735Cys': 'AML',
+    'DNMT3A p.R379C': 'Carcinoma',
+    'ZNF318 p.R275Vfs*6': 'Carcinoma',
+    'CUX1 p.V282V': 'Not Reported'
+}
+outliers['reports'] = outliers['p_key'].map(outliers_dict)
+
+hue_order = [
+    'AML', 'CML', 'AML/CML', 'AML/MDS', 'AML/Lymph\nNeoplasm',
+    'Meningioma', 'Glioma', 'Carcinoma', 'Not Reported'
+]
+
+# --------------------------------------------------
+# 3. Heatmap matrix
+# --------------------------------------------------
+p_values = pd.DataFrame(1.0, index=common_order, columns=common_order)
+
+for i, gene1 in enumerate(common_order):
+    for j, gene2 in enumerate(common_order):
+        if i < j:
+            group1 = summary_plot.loc[summary_plot['gene_category'] == gene1, 'fitness']
+            group2 = summary_plot.loc[summary_plot['gene_category'] == gene2, 'fitness']
+            _, p_value = brunnermunzel_test(group1, group2)
+            p_values.loc[gene1, gene2] = p_value
+            p_values.loc[gene2, gene1] = p_value
+
+log_p_values = -np.log10(p_values)
+log_p_values_clipped = log_p_values.clip(upper=3)
+
+# counts for heatmap labels
+category_counts = summary_plot['gene_category'].value_counts().reindex(common_order)
+pretty_labels = [cat.replace("_", " ") for cat in common_order]
+x_labels_with_n = [f"{label}\n(n={category_counts[cat]})"
+                   for label, cat in zip(pretty_labels, common_order)]
+# --------------------------------------------------
+# 4. Figure layout: dedicate a separate column to colorbar
+# --------------------------------------------------
+fig = plt.figure(figsize=(8, 10))
+
+# 2 columns:
+#   col 0 = actual plots
+#   col 1 = colorbar / legend space
+outer = fig.add_gridspec(
+    nrows=2,
+    ncols=2,
+    width_ratios=[30, 2],
+    height_ratios=[2.2, 3.8],
+    hspace=0.15,
+    wspace=0.12
+)
+
+# top-left cell gets the broken axis boxplot
+top_gs = outer[0, 0].subgridspec(2, 1, height_ratios=[1, 6], hspace=0.05)
+ax1 = fig.add_subplot(top_gs[0])
+ax2 = fig.add_subplot(top_gs[1], sharex=ax1)
+
+# bottom-left = heatmap
+ax3 = fig.add_subplot(outer[1, 0])
+
+# bottom-right = dedicated colorbar axis
+cax = fig.add_subplot(outer[1, 1])
+
+# top-right can stay empty
+ax_empty = fig.add_subplot(outer[0, 1])
+ax_empty.axis('off')
+
+# --------------------------------------------------
+# 5. Top broken-axis boxplot
+# --------------------------------------------------
+grey_rgba = (0.5, 0.5, 0.5, 0.7)
+
+sns.boxplot(
+    data=summary_plot,
+    x='gene_category',
+    y='fitness',
+    order=common_order,
+    showfliers=False,
+    color='grey',
+    ax=ax1
+)
+
+sns.boxplot(
+    data=summary_plot,
+    x='gene_category',
+    y='fitness',
+    order=common_order,
+    showfliers=False,
+    color='grey',
+    ax=ax2
+)
+
+for patch in ax1.patches:
+    patch.set_facecolor(grey_rgba)
+for patch in ax2.patches:
+    patch.set_facecolor(grey_rgba)
+
+if not outliers.empty:
+    sns.stripplot(
+        data=outliers,
+        x='gene_category',
+        y='fitness',
+        order=common_order,
+        hue='reports',
+        hue_order=hue_order,
+        jitter=0.8,
+        dodge=True,
+        marker='o',
+        size=7,
+        edgecolor='none',
+        ax=ax1
+    )
+    sns.stripplot(
+        data=outliers,
+        x='gene_category',
+        y='fitness',
+        order=common_order,
+        hue='reports',
+        hue_order=hue_order,
+        jitter=0.8,
+        dodge=True,
+        marker='o',
+        size=7,
+        edgecolor='none',
+        ax=ax2
+    )
+
+ax1.set_ylim(0.94, 1.0)
+ax2.set_ylim(-0.05, 0.65)
+
+ax1.set_yticks([0.95, 1.0])
+ax1.set_yticklabels(['0.95', '1'])
+ax2.set_yticks([0.0, 0.2, 0.4, 0.6])
+ax2.set_yticklabels(['0', '0.2', '0.4', '0.6'])
+
+ax1.spines.bottom.set_visible(False)
+ax1.spines.top.set_visible(False)
+ax1.spines.right.set_visible(False)
+ax1.tick_params(labeltop=False, bottom=False)
+ax1.set_ylabel("")
+ax1.set_xlabel("")
+
+ax2.spines.top.set_visible(False)
+ax2.spines.right.set_visible(False)
+ax2.set_ylabel("Fitness", fontsize=15)
+ax2.set_xlabel("")
+
+ax1.set_xticklabels([])
+ax2.set_xticklabels([])
+
+n = len(common_order)
+ax1.set_xlim(-0.5, n - 0.5)
+ax2.set_xlim(-0.5, n - 0.5)
+
+d = 0.5
+kwargs = dict(
+    marker=[(-1, -d), (1, d)],
+    markersize=12,
+    linestyle='none',
+    color='k',
+    mec='k',
+    mew=1,
+    clip_on=False
+)
+ax1.plot([0], [0], transform=ax1.transAxes, **kwargs)
+ax2.plot([0], [1], transform=ax2.transAxes, **kwargs)
+
+# keep one legend only
+if ax2.get_legend() is not None:
+    ax2.get_legend().remove()
+if ax1.get_legend() is not None:
+    ax1.legend(title='Reports', bbox_to_anchor=(1.02, 1), loc='upper left', frameon=False)
+
+# --------------------------------------------------
+# 6. Bottom heatmap with separate colorbar axis
+# --------------------------------------------------
 rdgn = sns.diverging_palette(h_neg=220, h_pos=20, s=70, l=60, sep=1, as_cmap=True)
-divnorm = TwoSlopeNorm(vmin=np.min(log_p_values_clipped), vcenter=1.3, vmax=np.max(log_p_values_clipped))
-sns.heatmap(log_p_values_clipped, cmap=rdgn, norm=divnorm, 
-            cbar=True, ax=ax)
-x_ticks = log_p_values_clipped.index
-# ax.tick_params(axis='x', labelsize=12)
-# ax.xaxis.set_tick_params(rotation=60)
-# ax.tick_params(axis='y', labelsize=12)
-ax.set_xticklabels(x_ticks, rotation=60, fontsize=12, ha='right') # rotate the labels with proper anchoring.
-ax.set_yticklabels(x_ticks, fontsize=12, ha='right') # rotate the labels with proper anchoring.
+divnorm = TwoSlopeNorm(
+    vmin=np.nanmin(log_p_values_clipped.values),
+    vcenter=1.3,
+    vmax=np.nanmax(log_p_values_clipped.values)
+)
 
+hm = sns.heatmap(
+    log_p_values_clipped,
+    cmap=rdgn,
+    norm=divnorm,
+    cbar=True,
+    cbar_ax=cax,
+    ax=ax3
+)
 
-# Add significance level line to colorbar
-colorbar = ax.collections[0].colorbar
-# Increase tick label size
-colorbar.ax.tick_params(labelsize=12)  # Increase tick label size
+ax3.set_xticklabels(x_labels_with_n, rotation=55, ha='right', rotation_mode='anchor', fontsize=12)
+ax3.set_yticklabels(x_labels_with_n, fontsize=12)
+ax3.set_xlabel("")
+ax3.set_ylabel("")
 
-# Add significance level
+colorbar = hm.collections[0].colorbar
+colorbar.ax.tick_params(labelsize=12)
 colorbar.ax.axhline(y=1.3, color='black', linestyle='--', linewidth=1)
-colorbar.ax.text(2, 1.5, 'Significance level \n-log10 (p-value)', 
-                va='center', 
-                ha='left',
-                color='black',
-                rotation=90,
-                fontsize=12,
-                )
+colorbar.ax.text(
+    2.2 , 1.5,
+    'Significance level\n-log10(p-value)',
+    va='center',
+    ha='left',
+    color='black',
+    rotation=90,
+    fontsize=12,
+    transform=colorbar.ax.transData
+)
 
-
-plt.savefig('../plots/Figure 1/kruskal_wallis_heatmap_gene_category.png', transparent=True, dpi=300, bbox_inches='tight')
-plt.savefig('../plots/Figure 1/kruskal_wallis_heatmap_gene_category.svg')
-
+plt.savefig(
+    '../plots/Figure 1/combined_boxplot_heatmap_fixed_width.png',
+    dpi=200,
+    transparent=True,
+    bbox_inches='tight'
+)
+plt.savefig(
+    '../plots/Figure 1/combined_boxplot_heatmap_fixed_width.svg',
+    bbox_inches='tight'
+)
+plt.show()
 # %%
 
 max_order = 5
@@ -922,6 +1121,204 @@ plt.savefig('../plots/Figure 1/fitness_vs_ATMA_by_age.svg')
 plt.show()
 plt.clf()
 
+
+
+
+# %%
+
+from scipy.stats import linregress
+summary['clipped_init_age'] = np.where(summary.init_age < 0, 0, summary.init_age)
+
+ax = sns.scatterplot(
+    data=summary[summary.PreferredSymbol.isin(['DNMT3A', 'TET2'])],
+    x='clipped_init_age',
+    y='fitness',
+    hue='PreferredSymbol',
+    palette='coolwarm'
+)
+
+# Correlations with ATMA
+all_regr = linregress(
+    summary.clipped_init_age,
+    summary.fitness
+)
+
+# Correlations with ATMA
+d3_regr = linregress(
+    summary.loc[summary.PreferredSymbol == 'DNMT3A', 'clipped_init_age'],
+    summary.loc[summary.PreferredSymbol == 'DNMT3A', 'fitness']
+)
+
+TET2_regr = linregress(
+    summary.loc[summary.PreferredSymbol == 'TET2', 'clipped_init_age'],
+    summary.loc[summary.PreferredSymbol == 'TET2', 'fitness']
+)
+
+# Customize the plot
+plt.xlabel('ATMA', fontsize=12)
+plt.ylabel('Fitness', fontsize=12)
+plt.ylim(0, 0.6)
+sns.despine()
+
+max_age = part_summary.age_wave_1.max()
+N = 100_000
+ATMA = np.linspace(1, 70, 70)
+y = np.log(0.01 * N) / (max_age - ATMA)
+
+sns.lineplot(
+    x=ATMA,
+    y=y,
+    color='grey',
+    linestyle='--',
+    label='Minimum\ndetectable fitness'
+)
+
+plt.fill_between(ATMA, y, 0, color='grey', alpha=0.1)
+
+# Add correlation statistics box
+stats_text = (
+    f"DNMT3A: r = {d3_regr.rvalue:.2f}, p = {d3_regr.pvalue:.2g}\n"
+    f"TET2:      r = {TET2_regr.rvalue:.2f}, p = {TET2_regr.pvalue:.2g}"
+)
+
+ax.text(
+    0.98, 0.98,
+    stats_text,
+    transform=ax.transAxes,
+    ha='right',
+    va='top',
+    fontsize=10,
+    bbox=dict(
+        boxstyle='round,pad=0.4',
+        facecolor='white',
+        edgecolor='grey',
+        alpha=0.9
+    )
+)
+
+plt.savefig(
+    'Figure 1/fitness_vs_ATMA_DNMT3A_TET2.png',
+    dpi=200,
+    transparent=True,
+    bbox_inches='tight'
+)
+# %%
+summary['clipped_init_age'] = np.where(summary.init_age < 0, 0, summary.init_age)
+
+import numpy as np
+import matplotlib.pyplot as plt
+import seaborn as sns
+from scipy.stats import gaussian_kde
+
+fig, ax = plt.subplots()
+
+groups = sorted(summary['clonal_structure_size'].dropna().unique())
+palette = sns.color_palette('tab10', n_colors=len(groups))
+
+x_grid = np.linspace(0.01, 1, 500)
+
+for group, color in zip(groups, palette):
+
+    values = summary.loc[
+        summary['clonal_structure_size'] == group,
+        'fitness'
+    ].dropna()
+
+    kde = gaussian_kde(values)
+    density = kde(x_grid)
+
+    # Normalize so maximum density = 1
+    density_norm = density / density.max()
+
+    # Peak location
+    peak_idx = np.argmax(density_norm)
+    peak_x = x_grid[peak_idx]
+
+    ax.plot(
+        x_grid,
+        density_norm,
+        color=color,
+        label=group
+    )
+
+    # Highlight peak
+    ax.scatter(
+        peak_x,
+        1,
+        color=color,
+        s=45,
+        zorder=5
+    )
+
+    ax.axvline(
+        peak_x,
+        color=color,
+        linestyle='--',
+        alpha=0.4
+    )
+
+    # stagger labels vertically to avoid overlap
+    label_y = 1.02 + 0.05 * (groups.index(group) % 3)
+
+    ax.text(
+        peak_x,
+        label_y,
+        f'{peak_x:.3f}',
+        color=color,
+        ha='center',
+        va='bottom',
+        fontsize=9
+    )
+
+ax.set_xlim(0.01, 1)
+ax.set_ylim(0, 1.1)
+
+ax.set_xlabel('Fitness')
+ax.set_ylabel('Normalized density')
+ax.legend(title='Clonal structure size')
+
+sns.despine()
+plt.xscale('log')
+plt.savefig(
+    'Figure 1/fitness_vs_co_ocurrence.svg',
+    dpi=200,
+    transparent=True,
+    bbox_inches='tight'
+)
+
+# %%
+import numpy as np
+import matplotlib.pyplot as plt
+import seaborn as sns
+
+fig, ax = plt.subplots()
+
+for size in [1, 2, 3]:
+
+    vals = (
+        summary.loc[
+            summary.clonal_structure_size == size,
+            'fitness'
+        ]
+        .dropna()
+        .sort_values()
+        .values
+    )
+
+    survival = 1 - np.arange(1, len(vals) + 1) / len(vals)
+
+    ax.step(
+        vals,
+        survival,
+        where='post',
+        label=f'{size}'
+    )
+
+ax.set_xscale('log')
+ax.set_xlabel('Fitness')
+ax.set_ylabel('Fraction with fitness ≥ x')
+ax.legend(title='Clonal structure size')
+sns.despine()
 # %%
 outliers = summary[
                 (summary.mut_max_VAF<0.05) 
@@ -1055,3 +1452,50 @@ sns.boxplot(summary_filtered, x='PreferredSymbol', y='fitness')
 
 # %%
 summary.groupby('PreferredSymbol').mean(numeric_only=True)
+
+
+# %%
+
+import pandas as pd
+
+import seaborn as sns
+import matplotlib.pyplot as plt
+
+data = []
+
+for cohort_name in ['LBC', 'sardiNIA']:
+    for part in cohort:
+        if part.uns['cohort'] == cohort_name:
+            sex = part.uns['sex']
+
+            for fitness in part.obs['fitness'].values:
+                data.append({
+                    'Cohort': cohort_name,
+                    'Sex': sex,
+                    'Fitness': fitness
+                })
+
+df = pd.DataFrame(data)
+
+plt.figure()
+
+sns.boxplot(
+    data=df,
+    x='Cohort',
+    y='Fitness',
+    hue='Sex',
+    hue_order=['M', 'F'],
+    showfliers=False
+)
+sns.despine()
+
+plt.xlabel('Cohort')
+plt.ylabel('Fitness')
+plt.title('Fitness distribution by sex and cohort')
+plt.legend(title='Sex')
+plt.tight_layout()
+plt.savefig('Supp Figure 1/Sex_diff.png', transparent=True)
+plt.show()
+
+
+# %%

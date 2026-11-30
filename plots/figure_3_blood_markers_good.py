@@ -578,7 +578,7 @@ def plot_significant_interactions(summary_df, figsize=(8,8), keep_across_markers
 # %%
 
 # modify to either obtain combination of cohorts or single cohort analysis
-data_analysis = data[data.obs.cohort.isin(['sardiNIA', 'LBC', 'WHI'])].copy()
+data_analysis = data[data.obs.cohort.isin(['LBC'])].copy()
 # data_analysis = data[data.obs.cohort.isin(['sardiNIA'])].copy()
 
 # For max_VAF_z_score

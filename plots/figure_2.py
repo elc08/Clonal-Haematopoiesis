@@ -132,8 +132,8 @@ ax2.set_ylabel('Normalised likelihood')
 # ax2.set_yscale('log')
 
 
-plt.savefig('../plots/Figure 3/JAK2_part.png')
-plt.savefig('../plots/Figure 3/JAK2_part.svg')
+# plt.savefig('../plots/Figure 3/JAK2_part.png')
+# plt.savefig('../plots/Figure 3/JAK2_part.svg')
 plt.show()
 plt.clf()
 # %%
@@ -189,98 +189,110 @@ for part in cohort:
     if part.uns['participant_id'] == 'LBC360636':
         break
 # %%
-fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10, 5), gridspec_kw={'width_ratios': [2, 1]})
-# fig, ax = plt.subplots()
-# Create a deterministic plot of the model results
-N = 100_000
-cs = part.uns['optimal_model']['clonal_structure']
-
-init = part.obs.init_age.to_numpy()
-time_points = np.linspace(part.var.time_points.min()-10, max_age, 25)
-
-# Compute time from mutation to observation
-t_from_init = np.array(time_points) - init[:, None]
-clipped_ages = np.where(part.obs.init_age.values<0, 0 , np.floor(part.obs.init_age))
-
-# Calculate deterministic evolution of clone sizes
-fitness = np.array(part.obs.fitness)[:, None]
-sizes = np.exp(t_from_init * fitness)
-
-sizes = np.where(sizes==0, 0, sizes)
-max_ids = []
-for i, clone in enumerate(cs):
-    max_within_clone = np.argmax(sizes[clone].sum(axis=1))
-    max_ids.append(clone[max_within_clone])
-    # max_size = np.array(sizes[clone]).max(axis=0)
-    # clone_size.append(max_size)
-
-leading_sizes = sizes[max_ids, :]
-
-# Calculate deterministic size of Variant Allele Frequency (VAF)
-vaf_sizes = sizes / (2*(N + leading_sizes.sum(axis=0)))
-
-vaf_sizes_no_comp = sizes / (2*(N + sizes))
+part_list = []
+for part in cohort:
+    if np.max(part.obs['comp_vaf_diff'])>0.2:
+        part_list.append(part)
 
 
-# Plot the results
-for i, size in enumerate(vaf_sizes):
-    label = part[i].obs.p_key.values[0]
-    if type(label) != str:
-        label = part[i].obs.PreferredSymbol.values[0] + ' Splicing'
+for part in part_list:
 
-    color = sns.color_palette()[i]
-    # add data points
-    sns.scatterplot(x=part[i].var.time_points, y=part[i].X.flatten(), color=color, s=100, label=label, ax=ax1)
-    
-    # add deterministic line
-    sns.lineplot(x=time_points, y=size, color=color, linestyle='-', ax=ax1, label=label)
-    # sns.lineplot(x=time_points, y=vaf_sizes_no_comp[i], color=color,  ax=ax, label=label)
-    sns.scatterplot(x=time_points, y=vaf_sizes_no_comp[i], marker='+', color=color,  ax=ax1, label=label)
- 
+# %%
+    part = part_list[7]
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10, 5), gridspec_kw={'width_ratios': [2, 1]})
+    # fig, ax = plt.subplots()
+    # Create a deterministic plot of the model results
+    N = 100_000
+    cs = part.uns['optimal_model']['clonal_structure']
+
+    init = part.obs.init_age.to_numpy()
+    time_points = np.linspace(part.var.time_points.min()-10, max_age, 25)
+
+    # Compute time from mutation to observation
+    t_from_init = np.array(time_points) - init[:, None]
+    clipped_ages = np.where(part.obs.init_age.values<0, 0 , np.floor(part.obs.init_age))
+
+    # Calculate deterministic evolution of clone sizes
+    fitness = np.array(part.obs.fitness)[:, None]
+    sizes = np.exp(t_from_init * fitness)
+
+    sizes = np.where(sizes==0, 0, sizes)
+    max_ids = []
+    for i, clone in enumerate(cs):
+        max_within_clone = np.argmax(sizes[clone].sum(axis=1))
+        max_ids.append(clone[max_within_clone])
+        # max_size = np.array(sizes[clone]).max(axis=0)
+        # clone_size.append(max_size)
+
+    leading_sizes = sizes[max_ids, :]
+
+    # Calculate deterministic size of Variant Allele Frequency (VAF)
+    vaf_sizes = sizes / (2*(N + leading_sizes.sum(axis=0)))
+
+    vaf_sizes_no_comp = sizes / (2*(N + sizes))
 
 
-model = part.uns['optimal_model']
-output = model['posterior']
-cs = model['clonal_structure']
-s_range = model['s_range']
-
-# normalisation constant
-norm_max = np.max(output, axis=0)
-
-# Plot
-for i in range(len(cs)):
-    first_mut_in_cs_idx = cs[i][0]
-    p_key_str = f''
-    for k, j in enumerate(cs[i]):
-        label = part[j].obs.p_key.values[0]
+    # Plot the results
+    for i, size in enumerate(vaf_sizes):
+        label = part[i].obs.p_key.values[0]
         if type(label) != str:
-            label = part[j].obs.PreferredSymbol.values[0] + ' Splicing'
-        if k == 0:
-            p_key_str += f'{label}'
-        if k > 0:
-            p_key_str += f'\n{label}'
+            label = part[i].obs.PreferredSymbol.values[0] + ' Splicing'
 
-    color = sns.color_palette()[first_mut_in_cs_idx]
-    sns.lineplot(x=s_range,
-                y=output[:, i]/ norm_max[i],
-                label=p_key_str,
-                color=color,
-                ax=ax2)
+        color = sns.color_palette()[i]
+        # add data points
+        sns.scatterplot(x=part[i].var.time_points, y=part[i].X.flatten(), color=color, s=100, label=label, ax=ax1)
+        
+        # add deterministic line
+        sns.lineplot(x=time_points, y=size, color=color, linestyle='-', ax=ax1, label=label)
+        # sns.lineplot(x=time_points, y=vaf_sizes_no_comp[i], color=color,  ax=ax, label=label)
+        sns.scatterplot(x=time_points, y=vaf_sizes_no_comp[i], marker='+', color=color,  ax=ax1, label=label)
+    
 
-            # Fill the area under the line
-    ax2.fill_between(s_range, 
-                        output[:, i]/ norm_max[i], 
-                        alpha=0.3,  # Adjust alpha for transparency
-                        color=color)
 
-sns.despine()  
-ax1.title.set_text('Clonal dynamics inference')
-ax2.title.set_text('Clonal Fitness')
-ax1.set_xlabel('Age (yrs)')
-ax1.set_ylabel('VAF')
-ax2.set_xlabel('Fitness')
-ax2.set_ylabel('Normalised likelihood')
-plt.savefig('../plots/Figure 3/vaf_competition.svg')
+    model = part.uns['optimal_model']
+    output = model['posterior']
+    cs = model['clonal_structure']
+    s_range = model['s_range']
+
+    # normalisation constant
+    norm_max = np.max(output, axis=0)
+
+    # Plot
+    for i in range(len(cs)):
+        first_mut_in_cs_idx = cs[i][0]
+        p_key_str = f''
+        for k, j in enumerate(cs[i]):
+            label = part[j].obs.p_key.values[0]
+            if type(label) != str:
+                label = part[j].obs.PreferredSymbol.values[0] + ' Splicing'
+            if k == 0:
+                p_key_str += f'{label}'
+            if k > 0:
+                p_key_str += f'\n{label}'
+
+        color = sns.color_palette()[first_mut_in_cs_idx]
+        sns.lineplot(x=s_range,
+                    y=output[:, i]/ norm_max[i],
+                    label=p_key_str,
+                    color=color,
+                    ax=ax2)
+
+                # Fill the area under the line
+        ax2.fill_between(s_range, 
+                            output[:, i]/ norm_max[i], 
+                            alpha=0.3,  # Adjust alpha for transparency
+                            color=color)
+
+    sns.despine()  
+    ax1.title.set_text('Clonal dynamics inference')
+    ax2.title.set_text('Clonal Fitness')
+    ax1.set_xlabel('Age (yrs)')
+    ax1.set_ylabel('VAF')
+    ax2.set_xlabel('Fitness')
+    ax2.set_ylabel('Normalised likelihood')
+    ax1.set_ylim(-0.02, 0.4)
+
+    plt.savefig('../plots/Figure 3/vaf_competition.svg')
 
 # %%
 summary['clipped_init_age'] = np.where(summary.init_age<0, 0, summary.init_age)
@@ -418,6 +430,3 @@ plt.savefig('../plots/Supp Figure 3/fitness_vs_ATMA_by_gene.svg')
 plt.savefig('../plots/Supp Figure 3/fitness_vs_ATMA_by_gene.png', transparent=True, dpi=200)
 plt.show()
 # %%
-
-slope, intercept, r_value, p_value, std_err = stats.linregress(
-    summary['clipped_init_age'], summary['fitness'])

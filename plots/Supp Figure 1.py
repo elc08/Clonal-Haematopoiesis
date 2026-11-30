@@ -4,16 +4,16 @@ sys.path.append("..")   # fix to import modules from root
 from src.general_imports import *
 from src.clonal_inference import *
 from src.deterministic_aux import *
-# from statannotations.Annotator import Annotator
+from statannotations.Annotator import Annotator
 
 import matplotlib.gridspec as gridspec
 import pickle as pk
 
 from scipy import stats
 
-# # Import results
-# with open('../exports/all_processed_with_deterministic.pk', 'rb') as f:
-#     cohort = pk.load(f)
+# Import results
+with open('../exports/all_processed_with_deterministic.pk', 'rb') as f:
+    cohort = pk.load(f)
 
 summary = pd.read_csv('../results/mutation_df.csv')
 summary['clipped_init_age'] = np.where(summary.init_age<0, 0, summary.init_age)
@@ -56,7 +56,7 @@ annotator.configure(test='Brunner-Munzel', text_format='simple', loc='inside')
 annotator.apply_and_annotate()
 
 sns.despine()
-plt.ylabel('Fitness')
+plt.ylabel('Maximum Fitness')
 plt.xlabel('')
 plt.savefig('../plots/Supp Figure 1/max_fitness_by_cohort_stats.png', dpi=200, transparent=True)
 plt.savefig('../plots/Supp Figure 1/max_fitness_by_cohort_stats.svg', transparent=True)
@@ -293,4 +293,50 @@ low_vaf[low_vaf.fitness>0.3].reported.describe()
 
 summary['clipped_init_age'] = np.where(summary.init_age<0, 0, summary.init_age)
 
+# %%
+
+
+evidence_list = []
+for part in cohort:
+    model_dict = part.uns['model_dict']
+    if len(model_dict) == 1:
+        continue 
+    # evidence_list.append(100)
+    else:
+        keys = list(model_dict.keys())
+        if model_dict[keys[1]] [1] ==0:
+            evidence_list.append(100)
+        else:
+            evidence_list.append(
+                model_dict[keys[0]][1]/ model_dict[keys[1]] [1])
+            
+clipped_evidence = np.clip(np.array(evidence_list),a_min=1, a_max=10)
+
+# Compute percentage
+threshold = 1.5
+fraction = (clipped_evidence < threshold).sum() / clipped_evidence.shape[0]
+percentage = fraction * 100
+
+# Plot
+sns.histplot(x=clipped_evidence, bins=25)
+
+# Vertical dashed red line
+plt.axvline(threshold, color='red', linestyle='--')
+
+# Text annotation (slightly above histogram)
+plt.text(
+    threshold+0.5,
+    plt.ylim()[1] * 0.9,
+    f"{percentage:.1f}% of clonal structures with evidence < {threshold}",
+    color='red',
+    ha='left',
+    va='top'
+)
+
+plt.xlabel('Evidence of Optimal Clonal Structure (BF)')
+sns.despine()
+plt.savefig('Supp Figure 1/BF_evidence.svg', transparent=True)
+plt.savefig('Supp Figure 1/BF_evidence.png', dpi=200, transparent=True)
+
+plt.show()
 # %%
